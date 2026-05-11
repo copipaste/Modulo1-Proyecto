@@ -1,0 +1,89 @@
+trigger:
+  - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  dotnetVersion: '10.0.x'
+  projectPath: 'API-diplomado/API-diplomado/API-diplomado.csproj'
+  azureSubscription: 'azure-diplomado'
+  appName: 'API-Diplomado'
+
+# ============================
+# STAGE 1: BUILD
+# ============================
+stages:
+  - stage: Build
+    displayName: 'Build'
+    jobs:
+      - job: BuildJob
+        displayName: 'Compilar y publicar'
+        steps:
+          # Paso 1: Instalar .NET 10 SDK
+          - task: UseDotNet@2
+            displayName: 'Instalar .NET 10 SDK'
+            inputs:
+              packageType: 'sdk'
+              version: '$(dotnetVersion)'
+
+          # Paso 2: Restaurar paquetes NuGet
+          - task: DotNetCoreCLI@2
+            displayName: 'dotnet restore'
+            inputs:
+              command: 'restore'
+              projects: '$(projectPath)'
+
+          # Paso 3: Compilar el proyecto
+          - task: DotNetCoreCLI@2
+            displayName: 'dotnet build'
+            inputs:
+              command: 'build'
+              projects: '$(projectPath)'
+              arguments: '--configuration $(buildConfiguration) --no-restore'
+
+          # Paso 4: Publicar el artefacto desplegable
+          - task: DotNetCoreCLI@2
+            displayName: 'dotnet publish'
+            inputs:
+              command: 'publish'
+              projects: '$(projectPath)'
+              arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)'
+              zipAfterPublish: true
+
+          # Paso 5: Publicar artefacto para el stage Deploy
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publicar artefacto'
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: 'drop'
+
+  # ============================
+  # STAGE 2: DEPLOY
+  # ============================
+  - stage: Deploy
+    displayName: 'Deploy'
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - job: DeployJob
+        displayName: 'Desplegar a Azure App Service'
+        steps:
+          # Paso 1: Descargar el artefacto generado en Build
+          - task: DownloadBuildArtifacts@1
+            displayName: 'Descargar artefacto'
+            inputs:
+              buildType: 'current'
+              downloadType: 'single'
+              artifactName: 'drop'
+              downloadPath: '$(System.ArtifactsDirectory)'
+
+          # Paso 2: Desplegar al App Service
+          - task: AzureWebApp@1
+            displayName: 'Deploy a App Service'
+            inputs:
+              azureSubscription: '$(azureSubscription)'
+              appType: 'webAppLinux'
+              appName: '$(appName)'
+              package: '$(System.ArtifactsDirectory)/drop/**/*.zip'
