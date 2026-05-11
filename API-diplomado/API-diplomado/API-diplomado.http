@@ -1,0 +1,6 @@
+@API_diplomado_HostAddress = http://localhost:5109
+
+GET {{API_diplomado_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
