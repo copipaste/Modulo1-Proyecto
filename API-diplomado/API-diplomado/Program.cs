@@ -24,16 +24,13 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
 }
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// Configurar Swagger (habilitado en todos los ambientes para acceso en Azure)
+app.UseSwagger();
+app.UseSwaggerUI(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "API Tienda v1");
-        c.RoutePrefix = string.Empty; // Swagger en la raíz (http://localhost:XXXX/)
-    });
-}
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "API Tienda v1");
+    c.RoutePrefix = string.Empty; // Swagger en la raíz
+});
 
 app.UseHttpsRedirection();
 
