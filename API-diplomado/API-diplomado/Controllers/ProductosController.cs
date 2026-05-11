@@ -82,5 +82,49 @@ namespace API_diplomado.Controllers
         // PUT    api/productos/{id}  → Actualizar producto
         // DELETE api/productos/{id}  → Eliminar producto
         // ================================================
+
+        /// <summary>
+        /// Actualiza un producto existente
+        /// </summary>
+        [HttpPut("{id}")]
+        public async Task<ActionResult> PutProducto(int id, [FromBody] CrearProductoDto productoDto)
+        {
+            var producto = await _context.Productos.FindAsync(id);
+
+            if (producto == null)
+            {
+                return NotFound(new { mensaje = "Producto no encontrado" });
+            }
+
+            // Actualizar los campos
+            producto.Nombre = productoDto.Nombre;
+            producto.Descripcion = productoDto.Descripcion;
+            producto.Precio = productoDto.Precio;
+            producto.Stock = productoDto.Stock;
+            producto.CategoriaId = productoDto.CategoriaId;
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new { mensaje = "Producto actualizado correctamente" });
+        }
+
+        /// <summary>
+        /// Elimina un producto
+        /// </summary>
+        [HttpDelete("{id}")]
+        public async Task<ActionResult> DeleteProducto(int id)
+        {
+            var producto = await _context.Productos.FindAsync(id);
+
+            if (producto == null)
+            {
+                return NotFound(new { mensaje = "Producto no encontrado" });
+            }
+
+            _context.Productos.Remove(producto);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { mensaje = "Producto eliminado correctamente" });
+        }
     }
 }
