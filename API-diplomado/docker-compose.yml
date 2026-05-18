@@ -1,0 +1,12 @@
+services:
+  api:
+    build:
+      context: ./API-diplomado        # carpeta donde está el Dockerfile
+      dockerfile: Dockerfile
+    container_name: api-diplomado
+    ports:
+      - "8080:8080"                   # http://localhost:8080
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Data Source=tienda.db
