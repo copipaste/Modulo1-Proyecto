@@ -8,6 +8,7 @@ variables:
   buildConfiguration: 'Release'
   dotnetVersion: '10.0.x'
   projectPath: 'API-diplomado/API-diplomado/API-diplomado.csproj'
+  testProjectPath: 'API-diplomado/API-diplomado.Tests/API-diplomado.Tests.csproj'
 
   # ── Azure Container Registry ──────────────────────────────────────
   containerRegistry: 'diplomadoacr.azurecr.io'
@@ -55,11 +56,56 @@ stages:
               arguments: '--configuration $(buildConfiguration) --no-restore'
 
   # ════════════════════════════════════════════
-  # STAGE 2: DOCKER (build imagen + push a ACR)
+  # STAGE 2: TESTING (Ejecutar pruebas unitarias)
+  # ════════════════════════════════════════════
+  - stage: Testing
+    displayName: 'Testing'
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - job: TestJob
+        displayName: 'Ejecutar pruebas unitarias'
+        steps:
+          # Paso 1: Instalar .NET 10 SDK (necesario para tests)
+          - task: UseDotNet@2
+            displayName: 'Instalar .NET 10 SDK'
+            inputs:
+              packageType: 'sdk'
+              version: '$(dotnetVersion)'
+
+          # Paso 2: Restaurar dependencias del proyecto de tests
+          - task: DotNetCoreCLI@2
+            displayName: 'Restaurar dependencias de tests'
+            inputs:
+              command: 'restore'
+              projects: '$(testProjectPath)'
+
+          # Paso 3: Ejecutar todos los tests
+          - task: DotNetCoreCLI@2
+            displayName: 'Ejecutar tests - dotnet test'
+            inputs:
+              command: 'test'
+              projects: '$(testProjectPath)'
+              arguments: '--configuration $(buildConfiguration) --no-build --logger trx --collect:"XPlat Code Coverage"'
+              publishTestResults: true
+
+          # Paso 4: Publicar resultados de tests
+          - task: PublishTestResults@2
+            displayName: 'Publicar resultados de tests'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'VSTest'
+              testResultsFiles: '**/*.trx'
+              searchFolder: '$(Agent.TempDirectory)'
+              mergeTestResults: true
+              failTaskOnFailedTests: true
+
+  # ════════════════════════════════════════════
+  # STAGE 3: DOCKER (build imagen + push a ACR)
   # ════════════════════════════════════════════
   - stage: Docker
     displayName: 'Docker Build & Push'
-    dependsOn: Build
+    dependsOn: Testing
     condition: succeeded()
     jobs:
       - job: DockerJob
@@ -81,7 +127,7 @@ stages:
 
 
   # ════════════════════════════════════════════
-  # STAGE 3: DEPLOY (contenedor en App Service)
+  # STAGE 4: DEPLOY (contenedor en App Service)
   # ════════════════════════════════════════════
   - stage: Deploy
     displayName: 'Deploy'
