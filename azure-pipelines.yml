@@ -7,9 +7,8 @@ pool:
 variables:
   buildConfiguration: 'Release'
   dotnetVersion: '10.0.x'
-  # Rutas corregidas basándonos en tu estructura de carpetas
   projectPath: 'API-diplomado/API-diplomado/API-diplomado.csproj'
-  testProjectPath: 'API-diplomado/API-diplomado.Test/API-diplomado.Test.csproj'
+  testProjectPath: 'API-diplomado/API-diplomado.Tests/API-diplomado.Tests.csproj'
 
   # ── Azure Container Registry ──────────────────────────────────────
   containerRegistry: 'diplomadoacr.azurecr.io'
