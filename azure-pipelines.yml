@@ -11,14 +11,14 @@ variables:
   testProjectPath: 'API-diplomado/API-diplomado.Tests/API-diplomado.Tests.csproj'
 
   # ── Azure Container Registry ──────────────────────────────────────
-  containerRegistry: 'diplomadoacr.azurecr.io'
+  containerRegistry: 'diplomadoacrfinal.azurecr.io'
   imageRepository: 'api-diplomado'
   dockerfilePath: 'API-diplomado/API-diplomado/Dockerfile'
   dockerRegistryServiceConnection: 'acr-service-connection'
 
-  # ── Azure App Service ─────────────────────────────────────────────
-  azureSubscription: 'azure-diplomado'
-  appName: 'API-Diplomado'
+  # ── Credenciales ACR (para docker login en la VM) ──────────────
+  acrUsername: '$(ACR_USERNAME)'
+  acrPassword: '$(ACR_PASSWORD)'
 
   # Tag: número de build para trazabilidad única
   imageTag: '$(Build.BuildId)'
@@ -92,7 +92,7 @@ stages:
             displayName: 'Build y Push imagen Docker'
             inputs:
               command: 'buildAndPush'
-              repository: '$(containerRegistry)/$(imageRepository)'
+              repository: '$(imageRepository)'
               dockerfile: '$(dockerfilePath)'
               buildContext: 'API-diplomado/API-diplomado'
               containerRegistry: '$(dockerRegistryServiceConnection)'
@@ -101,19 +101,43 @@ stages:
                 latest
 
   # ════════════════════════════════════════════
-  # STAGE 4: DEPLOY (Despliegue)
+  # STAGE 4: DEPLOY (Despliegue en VM)
   # ════════════════════════════════════════════
   - stage: Deploy
     displayName: 'Deploy'
     dependsOn: Docker
     condition: succeeded()
     jobs:
-      - job: DeployJob
-        displayName: 'Desplegar en Azure App Service'
-        steps:
-          - task: AzureWebAppContainer@1
-            displayName: 'Desplegar contenedor Docker'
-            inputs:
-              azureSubscription: '$(azureSubscription)'
-              appName: '$(appName)'
-              containers: '$(containerRegistry)/$(imageRepository):$(imageTag)'
+      - deployment: DeployToVM
+        displayName: 'Desplegar contenedor a VM'
+        environment:
+          name: 'vm-api-diplomado'
+          resourceType: VirtualMachine
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                # Paso 1: Login al ACR
+                - script: |
+                    sudo docker login $(containerRegistry) -u $(acrUsername) -p $(acrPassword)
+                  displayName: 'Login al ACR'
+
+                # Paso 2: Descargar la imagen nueva
+                - script: |
+                    sudo docker pull $(containerRegistry)/$(imageRepository):$(imageTag)
+                  displayName: 'Pull imagen Docker'
+
+                # Paso 3: Detener contenedor anterior (si existe)
+                - script: |
+                    sudo docker stop api-diplomado || true
+                    sudo docker rm api-diplomado || true
+                  displayName: 'Detener contenedor anterior'
+
+                # Paso 4: Ejecutar el nuevo contenedor
+                - script: |
+                    sudo docker run -d \
+                      --name api-diplomado \
+                      --restart always \
+                      -p 80:8080 \
+                      $(containerRegistry)/$(imageRepository):$(imageTag)
+                  displayName: 'Ejecutar contenedor nuevo'
