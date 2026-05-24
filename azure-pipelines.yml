@@ -141,3 +141,8 @@ stages:
                       -p 80:8080 \
                       $(containerRegistry)/$(imageRepository):$(imageTag)
                   displayName: 'Ejecutar contenedor nuevo'
+
+                # Paso 5: Limpiar imágenes antiguas (prevenir disco lleno)
+                - script: |
+                    sudo docker image prune -a -f --filter "until=24h"
+                  displayName: 'Limpieza de imágenes antiguas'
